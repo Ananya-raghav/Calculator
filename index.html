@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #f1efe8;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  .calc {
+    width: 280px;
+    background: #f1efe8;
+    border: 0.5px solid #d3d1c7;
+    border-radius: 16px;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .display {
+    background: #fff;
+    border: 0.5px solid #d3d1c7;
+    border-radius: 8px;
+    padding: 12px 16px;
+    text-align: right;
+    min-height: 64px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  .display .expr {
+    font-size: 12px;
+    color: #888780;
+    font-family: 'SF Mono', 'Fira Mono', monospace;
+    min-height: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .display .val {
+    font-size: 28px;
+    font-weight: 500;
+    font-family: 'SF Mono', 'Fira Mono', monospace;
+    color: #2c2c2a;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  button {
+    background: #fff;
+    color: #2c2c2a;
+    border: 0.5px solid #d3d1c7;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 500;
+    font-family: 'SF Mono', 'Fira Mono', monospace;
+    height: 52px;
+    cursor: pointer;
+    transition: opacity 0.1s;
+  }
+  button:active { opacity: 0.65; }
+  button.op {
+    background: #fff;
+    color: #185fa5;
+    font-size: 20px;
+  }
+  button.eq {
+    background: #185fa5;
+    color: #fff;
+    border-color: #185fa5;
+    font-size: 20px;
+  }
+  button.fn {
+    background: #e8e6df;
+  }
+  .span2 { grid-column: span 2; }
+</style>
+</head>
+<body>
+<div class="calc">
+  <div class="display">
+    <div class="expr" id="expr"></div>
+    <div class="val" id="val">0</div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+const buttons = [
+  {label:'AC', cls:'fn', type:'clear'},
+  {label:'+/−', cls:'fn', type:'sign'},
+  {label:'%', cls:'fn', type:'percent'},
+  {label:'÷', cls:'op', type:'op', val:'/'},
+  {label:'7', type:'num'}, {label:'8', type:'num'}, {label:'9', type:'num'},
+  {label:'×', cls:'op', type:'op', val:'*'},
+  {label:'4', type:'num'}, {label:'5', type:'num'}, {label:'6', type:'num'},
+  {label:'−', cls:'op', type:'op', val:'-'},
+  {label:'1', type:'num'}, {label:'2', type:'num'}, {label:'3', type:'num'},
+  {label:'+', cls:'op', type:'op', val:'+'},
+  {label:'0', cls:'span2', type:'num'},
+  {label:'.', type:'dot'},
+  {label:'=', cls:'eq', type:'eq'},
+];
+
+const grid = document.getElementById('grid');
+const valEl = document.getElementById('val');
+const exprEl = document.getElementById('expr');
+let state = {cur:'0', prev:null, op:null, fresh:true, expr:''};
+
+buttons.forEach(b => {
+  const btn = document.createElement('button');
+  btn.textContent = b.label;
+  if (b.cls) b.cls.split(' ').forEach(c => btn.classList.add(c));
+  btn.addEventListener('click', () => handle(b));
+  grid.appendChild(btn);
+});
+
+function display() {
+  let v = state.cur;
+  if (v !== 'Error' && v.length > 10) v = parseFloat(v).toPrecision(7);
+  valEl.textContent = v;
+  exprEl.textContent = state.expr;
+}
+
+function compute() {
+  const a = state.prev, b = parseFloat(state.cur);
+  if (state.op === '/' && b === 0) { state.cur = 'Error'; return; }
+  const ops = {'/': a/b, '*': a*b, '+': a+b, '-': a-b};
+  state.cur = String(parseFloat(ops[state.op].toPrecision(10)));
+  state.fresh = true;
+}
+
+function handle(b) {
+  if (b.type === 'num') {
+    if (state.fresh) { state.cur = b.label; state.fresh = false; }
+    else if (state.cur === '0') state.cur = b.label;
+    else if (state.cur.length < 12) state.cur += b.label;
+  } else if (b.type === 'dot') {
+    if (state.fresh) { state.cur = '0.'; state.fresh = false; }
+    else if (!state.cur.includes('.')) state.cur += '.';
+  } else if (b.type === 'clear') {
+    state = {cur:'0', prev:null, op:null, fresh:true, expr:''};
+  } else if (b.type === 'sign') {
+    if (state.cur !== '0') state.cur = String(-parseFloat(state.cur));
+  } else if (b.type === 'percent') {
+    state.cur = String(parseFloat(state.cur) / 100);
+  } else if (b.type === 'op') {
+    if (state.op && !state.fresh) compute();
+    state.prev = parseFloat(state.cur);
+    state.op = b.val;
+    state.expr = `${state.cur} ${b.label}`;
+    state.fresh = true;
+  } else if (b.type === 'eq') {
+    if (state.op && state.prev !== null) {
+      const opLabel = buttons.find(x => x.val === state.op)?.label || state.op;
+      state.expr = `${state.prev} ${opLabel} ${state.cur} =`;
+      compute();
+      state.op = null; state.prev = null;
+    }
+  }
+  display();
+}
+
+display();
+</script>
+</body>
+</html>
